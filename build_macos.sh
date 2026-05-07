@@ -13,7 +13,7 @@ if [ ! -x "$VENV_PY" ]; then
 fi
 
 echo "Installing requirements..."
-"$VENV_PY" -m pip install -r "$PROJECT_DIR/requirements.txt"
+"$VENV_PY" -m pip install -r "$PROJECT_DIR/requirements.txt" --extra-index-url https://download.pytorch.org/whl/cpu
 "$VENV_PY" -m pip install -r "$PROJECT_DIR/requirements-build.txt"
 
 echo ""

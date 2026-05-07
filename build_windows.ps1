@@ -12,7 +12,7 @@ if (-not (Test-Path $VenvPython)) {
 }
 
 Write-Host "Installing requirements..." -ForegroundColor Green
-& $VenvPython -m pip install -r (Join-Path $ProjectDir "requirements.txt")
+& $VenvPython -m pip install -r (Join-Path $ProjectDir "requirements.txt") --extra-index-url https://download.pytorch.org/whl/cpu
 & $VenvPython -m pip install -r (Join-Path $ProjectDir "requirements-build.txt")
 
 Write-Host ""

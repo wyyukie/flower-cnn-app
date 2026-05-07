@@ -51,6 +51,35 @@ def _list_data_folders(base_path: str) -> list:
     return folders
 
 
+def _display_image_with_heatmap(col, img, true_label, pred_label, confidence, model, device, class_names, show_heatmap=True):
+    img_display = np.transpose(img, (1, 2, 0))
+    img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
+    
+    if show_heatmap:
+        input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
+        from utils import compute_heatmap, overlay_heatmap
+        heatmap = compute_heatmap(model, input_tensor, device)
+        heatmap_overlay = overlay_heatmap(heatmap, img)
+        col.image(img_display, caption=f"真实: {class_names[true_label]}")
+        col.image(heatmap_overlay, caption=f"预测: {class_names[pred_label]}" if pred_label is not None else "注意力热力图")
+    else:
+        col.image(img_display, caption=f"真实: {class_names[true_label]}")
+    
+    if confidence is not None:
+        col.caption(f"置信度: {confidence:.2%}")
+
+
+def _display_image_batch(indices, images, y_true, y_pred, y_prob, model, device, class_names, is_correct=True):
+    num_cols = min(5, len(indices))
+    cols = st.columns(num_cols)
+    for i, idx in enumerate(indices):
+        img = images[idx]
+        true_label = y_true[idx]
+        pred_label = y_pred[idx] if y_pred is not None else None
+        confidence = y_prob[idx].max() if y_prob is not None else None
+        _display_image_with_heatmap(cols[i], img, true_label, pred_label, confidence, model, device, class_names)
+
+
 st.set_page_config(page_title="花朵CNN", page_icon="🌸", layout="wide")
 
 tab_train, tab_test = st.tabs(["📊 训练", "🔍 测试"])
@@ -303,77 +332,25 @@ with tab_test:
 
                             if len(class_correct_idx) > 0:
                                 st.markdown(f"**✅ 正确分类**（显示前5张）")
-                                num_cols = min(5, len(class_correct_idx))
-                                cols = st.columns(num_cols)
-                                for i, idx in enumerate(class_correct_idx):
-                                    img = images[idx]
-                                    img_display = np.transpose(img, (1, 2, 0))
-                                    img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
-
-                                    input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                    heatmap = compute_heatmap(model, input_tensor, device)
-                                    heatmap_overlay = overlay_heatmap(heatmap, img)
-
-                                    cols[i].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
-                                    cols[i].image(heatmap_overlay, caption="注意力热力图")
-                                    cols[i].caption(f"置信度: {y_prob[idx].max():.2%}")
+                                _display_image_batch(class_correct_idx, images, y_true, y_pred, y_prob, model, device, class_names, is_correct=True)
 
                                 if len(all_correct_idx) > 5:
                                     remaining_correct = all_correct_idx[5:]
                                     with st.expander(f"展开更多正确分类（还有 {len(remaining_correct)} 张）", expanded=False):
                                         for i in range(0, len(remaining_correct), 5):
                                             batch = remaining_correct[i:i+5]
-                                            num_cols = len(batch)
-                                            cols = st.columns(num_cols)
-                                            for j, idx in enumerate(batch):
-                                                img = images[idx]
-                                                img_display = np.transpose(img, (1, 2, 0))
-                                                img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
-
-                                                input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                                heatmap = compute_heatmap(model, input_tensor, device)
-                                                heatmap_overlay = overlay_heatmap(heatmap, img)
-
-                                                cols[j].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
-                                                cols[j].image(heatmap_overlay, caption="注意力热力图")
-                                                cols[j].caption(f"置信度: {y_prob[idx].max():.2%}")
+                                            _display_image_batch(batch, images, y_true, y_pred, y_prob, model, device, class_names, is_correct=True)
 
                             if len(class_wrong_idx) > 0:
                                 st.markdown(f"**❌ 错误分类**（显示前5张）")
-                                num_cols = min(5, len(class_wrong_idx))
-                                cols = st.columns(num_cols)
-                                for i, idx in enumerate(class_wrong_idx):
-                                    img = images[idx]
-                                    img_display = np.transpose(img, (1, 2, 0))
-                                    img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
-
-                                    input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                    heatmap = compute_heatmap(model, input_tensor, device)
-                                    heatmap_overlay = overlay_heatmap(heatmap, img)
-
-                                    cols[i].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
-                                    cols[i].image(heatmap_overlay, caption=f"预测: {class_names[y_pred[idx]]}")
-                                    cols[i].caption(f"置信度: {y_prob[idx].max():.2%}")
+                                _display_image_batch(class_wrong_idx, images, y_true, y_pred, y_prob, model, device, class_names, is_correct=False)
 
                                 if len(all_wrong_idx) > 5:
                                     remaining_wrong = all_wrong_idx[5:]
                                     with st.expander(f"展开更多错误分类（还有 {len(remaining_wrong)} 张）", expanded=False):
                                         for i in range(0, len(remaining_wrong), 5):
                                             batch = remaining_wrong[i:i+5]
-                                            num_cols = len(batch)
-                                            cols = st.columns(num_cols)
-                                            for j, idx in enumerate(batch):
-                                                img = images[idx]
-                                                img_display = np.transpose(img, (1, 2, 0))
-                                                img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
-
-                                                input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                                heatmap = compute_heatmap(model, input_tensor, device)
-                                                heatmap_overlay = overlay_heatmap(heatmap, img)
-
-                                                cols[j].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
-                                                cols[j].image(heatmap_overlay, caption=f"预测: {class_names[y_pred[idx]]}")
-                                                cols[j].caption(f"置信度: {y_prob[idx].max():.2%}")
+                                            _display_image_batch(batch, images, y_true, y_pred, y_prob, model, device, class_names, is_correct=False)
 
                             if len(all_correct_idx) == 0 and len(all_wrong_idx) == 0:
                                 st.info(f"✅ {class_name} 没有分类错误的样本")

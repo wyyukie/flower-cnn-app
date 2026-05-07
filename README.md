@@ -9,7 +9,27 @@
 
 ## 2. 安装依赖
 
-### macOS / Linux
+### CPU 版本（推荐，打包后文件更小）
+
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+**Windows:**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+### GPU 版本（如果有 NVIDIA GPU）
+
+**macOS / Linux:**
 
 ```bash
 python3 -m venv .venv
@@ -17,7 +37,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Windows
+**Windows:**
 
 ```powershell
 python -m venv .venv

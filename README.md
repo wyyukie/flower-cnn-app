@@ -152,10 +152,41 @@ Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
 - 安装 [Visual C++ Redistributable](https://learn.microsoft.com/zh-CN/cpp/windows/latest-supported-vc-redist)
 
 **问题 3：打包过程很慢**
-- 首次打包需要下载大量依赖，耐心等待
+- 首次打包需要下载大量依赖，耐心等待（可能需要 5-15 分钟）
+
+**问题 4：显示打包成功但 dist/ 文件夹为空**
+
+这是常见问题，请按以下步骤排查：
+
+1. **检查 data 目录是否存在**
+   - 如果项目根目录没有 `data/` 文件夹，旧版脚本可能会失败
+   - 已更新脚本移除了这个依赖
+
+2. **查看完整输出**
+   - 确保完整查看打包脚本的所有输出，留意错误信息
+   - 新脚本会显示 `dist/` 和 `build/` 目录内容
+
+3. **手动运行 PyInstaller 查看详细日志**
+   ```powershell
+   .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --name "FlowerCNNLab" --console launcher.py
+   ```
+
+4. **检查 antivirus 软件**
+   - 某些杀毒软件可能会隔离生成的 exe 文件
+   - 暂时关闭杀毒软件重试，或添加排除目录
+
+5. **确保所有依赖都已安装**
+   ```powershell
+   .venv\Scripts\python.exe -m pip list
+   ```
+   确认 streamlit, torch, torchvision 等都已安装
 
 ### 运行时问题
 
 **问题：提示找不到数据目录**
 - 确保可执行文件所在目录下有 `data/` 文件夹
 - `data/` 内必须包含 `train/`、`val/`、`test/` 三个子目录
+
+**问题：exe 运行时闪退**
+- 使用新版打包脚本（含 `--console` 参数），这样可以看到错误信息
+- 检查是否缺少 VC++ 运行时

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Dict, List, Optional
 
 import numpy as np
 import streamlit as st
@@ -9,7 +10,7 @@ from model import FlowerCNN
 from train import train_model
 
 
-def _infer_class_names_from_data_root(data_root: str) -> list[str]:
+def _infer_class_names_from_data_root(data_root: str) -> List[str]:
     root = Path(data_root).expanduser()
     class_dirs = sorted([p.name for p in root.iterdir() if p.is_dir()])
     if len(class_dirs) == 2:
@@ -81,7 +82,7 @@ with tab_train:
         lr = st.selectbox("学习率", options=[1e-4, 3e-4, 1e-3, 3e-3], index=2)
         img_size = st.selectbox("图片尺寸", options=[64, 96, 128, 160, 224], index=2)
         use_cpu_only = st.checkbox("强制使用CPU", value=True)
-        start_train_btn = st.button("🚀 开始训练", type="primary", use_container_width=True)
+        start_train_btn = st.button("🚀 开始训练")
 
     with col_data:
         if start_train_btn:
@@ -124,7 +125,15 @@ with tab_train:
                 import matplotlib.pyplot as plt
                 import matplotlib.font_manager as fm
 
-                plt.rcParams['font.sans-serif'] = ['PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei']
+                def _get_available_font():
+                    available_fonts = [f.name for f in fm.fontManager.ttflist]
+                    preferred_fonts = ['Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'SimHei', 'DejaVu Sans']
+                    for font in preferred_fonts:
+                        if font in available_fonts:
+                            return font
+                    return 'DejaVu Sans'
+
+                plt.rcParams['font.sans-serif'] = [_get_available_font()]
                 plt.rcParams['axes.unicode_minus'] = False
 
                 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
@@ -141,6 +150,7 @@ with tab_train:
                 fig.tight_layout()
                 st.subheader("训练过程可视化")
                 st.pyplot(fig)
+                plt.close(fig)
 
                 save_path = Path("runs")
                 save_path.mkdir(exist_ok=True)
@@ -215,7 +225,7 @@ with tab_test:
                 st.success(f"✅ 检测到 {len(available_folders)} 个类别: {[Path(f).name for f in available_folders]}")
 
         use_cpu_only_test = st.checkbox("强制使用CPU（测试）", value=True)
-        start_test_btn = st.button("🔍 开始测试", type="primary", use_container_width=True)
+        start_test_btn = st.button("🔍 开始测试")
 
     with col_test:
         if start_test_btn:
@@ -223,6 +233,7 @@ with tab_test:
                 st.error("请先选择或上传一个模型")
             else:
                 try:
+                    import matplotlib.pyplot as plt
                     from evaluate import evaluate_on_test
                     from utils import (
                         classification_table,
@@ -260,13 +271,13 @@ with tab_test:
 
                         cm_fig = plot_confusion_matrix(results["confusion_matrix"], class_names)
                         st.pyplot(cm_fig)
+                        plt.close(cm_fig)
 
-                        st.dataframe(
-                            classification_table(results["report"], class_names),
-                            use_container_width=True,
-                        )
+                        report_df = classification_table(results["report"], class_names)
+                        if not report_df.empty:
+                            st.table(report_df)
 
-                        st.divider()
+                        st.markdown("---")
                         st.subheader("分类结果详情")
 
                         y_true = results["y_true"]
@@ -280,47 +291,91 @@ with tab_test:
                         for class_idx, class_name in enumerate(class_names):
                             st.markdown(f"### 📷 {class_name}")
 
-                            class_correct_idx = np.where(
+                            all_correct_idx = np.where(
                                 (y_true == class_idx) & correct_mask
-                            )[0][:5]
-                            class_wrong_idx = np.where(
+                            )[0]
+                            all_wrong_idx = np.where(
                                 (y_true == class_idx) & wrong_mask
-                            )[0][:5]
+                            )[0]
+
+                            class_correct_idx = all_correct_idx[:5]
+                            class_wrong_idx = all_wrong_idx[:5]
 
                             if len(class_correct_idx) > 0:
-                                with st.expander(f"✅ 正确分类（前 {len(class_correct_idx)} 张）", expanded=True):
-                                    cols = st.columns(min(5, len(class_correct_idx)))
-                                    for i, idx in enumerate(class_correct_idx):
-                                        img = images[idx]
-                                        img_display = np.transpose(img, (1, 2, 0))
-                                        img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
+                                st.markdown(f"**✅ 正确分类**（显示前5张）")
+                                num_cols = min(5, len(class_correct_idx))
+                                cols = st.columns(num_cols)
+                                for i, idx in enumerate(class_correct_idx):
+                                    img = images[idx]
+                                    img_display = np.transpose(img, (1, 2, 0))
+                                    img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
 
-                                        input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                        heatmap = compute_heatmap(model, input_tensor, device)
-                                        heatmap_overlay = overlay_heatmap(heatmap, img)
+                                    input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
+                                    heatmap = compute_heatmap(model, input_tensor, device)
+                                    heatmap_overlay = overlay_heatmap(heatmap, img)
 
-                                        with cols[i]:
-                                            st.image(img_display, use_container_width=True, caption=f"真实: {class_names[y_true[idx]]}")
-                                            st.image(heatmap_overlay, use_container_width=True, caption="注意力热力图")
-                                            st.caption(f"置信度: {y_prob[idx].max():.2%}")
+                                    cols[i].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
+                                    cols[i].image(heatmap_overlay, caption="注意力热力图")
+                                    cols[i].caption(f"置信度: {y_prob[idx].max():.2%}")
+
+                                if len(all_correct_idx) > 5:
+                                    remaining_correct = all_correct_idx[5:]
+                                    with st.expander(f"展开更多正确分类（还有 {len(remaining_correct)} 张）", expanded=False):
+                                        for i in range(0, len(remaining_correct), 5):
+                                            batch = remaining_correct[i:i+5]
+                                            num_cols = len(batch)
+                                            cols = st.columns(num_cols)
+                                            for j, idx in enumerate(batch):
+                                                img = images[idx]
+                                                img_display = np.transpose(img, (1, 2, 0))
+                                                img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
+
+                                                input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
+                                                heatmap = compute_heatmap(model, input_tensor, device)
+                                                heatmap_overlay = overlay_heatmap(heatmap, img)
+
+                                                cols[j].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
+                                                cols[j].image(heatmap_overlay, caption="注意力热力图")
+                                                cols[j].caption(f"置信度: {y_prob[idx].max():.2%}")
 
                             if len(class_wrong_idx) > 0:
-                                with st.expander(f"❌ 错误分类（前 {len(class_wrong_idx)} 张）", expanded=False):
-                                    cols = st.columns(min(5, len(class_wrong_idx)))
-                                    for i, idx in enumerate(class_wrong_idx):
-                                        img = images[idx]
-                                        img_display = np.transpose(img, (1, 2, 0))
-                                        img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
+                                st.markdown(f"**❌ 错误分类**（显示前5张）")
+                                num_cols = min(5, len(class_wrong_idx))
+                                cols = st.columns(num_cols)
+                                for i, idx in enumerate(class_wrong_idx):
+                                    img = images[idx]
+                                    img_display = np.transpose(img, (1, 2, 0))
+                                    img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
 
-                                        input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
-                                        heatmap = compute_heatmap(model, input_tensor, device)
-                                        heatmap_overlay = overlay_heatmap(heatmap, img)
+                                    input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
+                                    heatmap = compute_heatmap(model, input_tensor, device)
+                                    heatmap_overlay = overlay_heatmap(heatmap, img)
 
-                                        with cols[i]:
-                                            st.image(img_display, use_container_width=True, caption=f"真实: {class_names[y_true[idx]]}")
-                                            st.image(heatmap_overlay, use_container_width=True, caption=f"预测: {class_names[y_pred[idx]]}")
-                                            st.caption(f"置信度: {y_prob[idx].max():.2%}")
-                            else:
+                                    cols[i].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
+                                    cols[i].image(heatmap_overlay, caption=f"预测: {class_names[y_pred[idx]]}")
+                                    cols[i].caption(f"置信度: {y_prob[idx].max():.2%}")
+
+                                if len(all_wrong_idx) > 5:
+                                    remaining_wrong = all_wrong_idx[5:]
+                                    with st.expander(f"展开更多错误分类（还有 {len(remaining_wrong)} 张）", expanded=False):
+                                        for i in range(0, len(remaining_wrong), 5):
+                                            batch = remaining_wrong[i:i+5]
+                                            num_cols = len(batch)
+                                            cols = st.columns(num_cols)
+                                            for j, idx in enumerate(batch):
+                                                img = images[idx]
+                                                img_display = np.transpose(img, (1, 2, 0))
+                                                img_display = (img_display - img_display.min()) / (img_display.max() - img_display.min() + 1e-8)
+
+                                                input_tensor = torch.from_numpy(img).unsqueeze(0).to(device)
+                                                heatmap = compute_heatmap(model, input_tensor, device)
+                                                heatmap_overlay = overlay_heatmap(heatmap, img)
+
+                                                cols[j].image(img_display, caption=f"真实: {class_names[y_true[idx]]}")
+                                                cols[j].image(heatmap_overlay, caption=f"预测: {class_names[y_pred[idx]]}")
+                                                cols[j].caption(f"置信度: {y_prob[idx].max():.2%}")
+
+                            if len(all_correct_idx) == 0 and len(all_wrong_idx) == 0:
                                 st.info(f"✅ {class_name} 没有分类错误的样本")
 
                 except Exception as e:

@@ -18,20 +18,21 @@ Write-Host "Installing requirements..." -ForegroundColor Green
 Write-Host ""
 Write-Host "Starting PyInstaller build..." -ForegroundColor Green
 
-# Build arguments
+$ProjectDirPath = [System.IO.Path]::GetFullPath($ProjectDir)
+
 $pyInstallerArgs = @(
     "--noconfirm",
     "--clean",
     "--name", "FlowerCNNLab",
-    "--console",  # Use console instead of windowed to see errors
-    "--add-data", "$ProjectDir\app.py;.",
-    "--add-data", "$ProjectDir\model.py;.",
-    "--add-data", "$ProjectDir\train.py;.",
-    "--add-data", "$ProjectDir\evaluate.py;.",
-    "--add-data", "$ProjectDir\data_loader.py;.",
-    "--add-data", "$ProjectDir\utils\__init__.py;utils",
-    "--add-data", "$ProjectDir\utils\gradcam.py;utils",
-    "--add-data", "$ProjectDir\utils\plots.py;utils",
+    "--console",
+    "--add-data", "$ProjectDirPath\app.py;.",
+    "--add-data", "$ProjectDirPath\model.py;.",
+    "--add-data", "$ProjectDirPath\train.py;.",
+    "--add-data", "$ProjectDirPath\evaluate.py;.",
+    "--add-data", "$ProjectDirPath\data_loader.py;.",
+    "--add-data", "$ProjectDirPath\utils\__init__.py;utils",
+    "--add-data", "$ProjectDirPath\utils\gradcam.py;utils",
+    "--add-data", "$ProjectDirPath\utils\plots.py;utils",
     "--collect-all", "streamlit",
     "--collect-all", "torch",
     "--collect-all", "torchvision",
@@ -40,15 +41,18 @@ $pyInstallerArgs = @(
     "--collect-all", "scikit-learn",
     "--collect-all", "pandas",
     "--collect-all", "numpy",
+    "--collect-all", "opencv-python",
     "--hidden-import", "streamlit",
     "--hidden-import", "torch",
     "--hidden-import", "torchvision",
     "--hidden-import", "pandas",
     "--hidden-import", "numpy",
+    "--hidden-import", "cv2",
+    "--hidden-import", "webbrowser",
+    "--hidden-import", "socket",
     (Join-Path $ProjectDir "launcher.py")
 )
 
-# Run PyInstaller
 & $VenvPython -m PyInstaller @pyInstallerArgs
 
 Write-Host ""

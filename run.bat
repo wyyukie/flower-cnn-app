@@ -18,8 +18,13 @@ call .venv\Scripts\activate.bat
 echo [INFO] 检查依赖...
 pip show streamlit >nul 2>&1
 if errorlevel 1 (
-    echo [INFO] 正在安装依赖（CPU版本）...
-    pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+    if exist "packages" (
+        echo [INFO] 正在从本地 packages/ 文件夹安装依赖...
+        pip install -r requirements.txt --no-index --find-links=packages
+    ) else (
+        echo [INFO] 正在在线安装依赖（CPU版本）...
+        pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+    )
 )
 
 echo.

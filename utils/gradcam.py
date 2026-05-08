@@ -50,20 +50,46 @@ def compute_heatmap(model, input_tensor, device):
     return cam
 
 
+def _resize_heatmap(heatmap, target_h, target_w):
+    """用纯numpy实现热图缩放"""
+    h, w = heatmap.shape
+    if h == 0 or w == 0:
+        return np.zeros((target_h, target_w), dtype=np.float32)
+    
+    # 简单的最近邻插值
+    result = np.zeros((target_h, target_w), dtype=np.float32)
+    y_ratio = h / target_h
+    x_ratio = w / target_w
+    
+    for y in range(target_h):
+        for x in range(target_w):
+            src_y = int(y * y_ratio)
+            src_x = int(x * x_ratio)
+            src_y = min(max(src_y, 0), h - 1)
+            src_x = min(max(src_x, 0), w - 1)
+            result[y, x] = heatmap[src_y, src_x]
+    
+    return result
+
+
 def overlay_heatmap(heatmap, image, alpha=0.4):
-    import cv2
+    import matplotlib.pyplot as plt
+    from matplotlib import cm
 
     img = np.transpose(image, (1, 2, 0)).astype(np.float32)
     img = (img - img.min()) / (img.max() - img.min() + 1e-8)
 
-    heatmap_resized = cv2.resize(heatmap.astype(np.float32), (img.shape[1], img.shape[0]))
+    # 调整热力图大小
+    h, w = img.shape[:2]
+    heatmap_resized = _resize_heatmap(heatmap, h, w)
+    
+    # 使用matplotlib的colormap着色
+    colormap = cm.get_cmap('jet')
+    heatmap_colored = colormap(heatmap_resized)[:, :, :3]  # 取RGB通道
 
-    heatmap_colored = cv2.applyColorMap(
-        np.uint8(255 * np.clip(heatmap_resized, 0, 1)), cv2.COLORMAP_JET
-    )
-    heatmap_colored = cv2.cvtColor(heatmap_colored, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-
+    # 叠加
     overlayed = (1 - alpha) * img + alpha * heatmap_colored
     overlayed = np.clip(overlayed, 0, 1).astype(np.float32)
 
     return overlayed
+

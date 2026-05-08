@@ -1,9 +1,8 @@
 streamlit
 torch
 torchvision
+numpy
 matplotlib
 seaborn
-scikit-learn
 pandas
-numpy
-opencv-python
+scikit-learn
